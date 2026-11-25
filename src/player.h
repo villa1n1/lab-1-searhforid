@@ -8,6 +8,11 @@
 #define START_MAX_HP       100
 #define START_MAX_STAMINA  50
 #define START_GOLD         0
+#define START_ATTACK       5
+#define START_DEFENSE      2
+#define EMPTY_ITEM         0
+#define ITEM_TORCH         7
+#define ITEM_BREAD         9
 #define EQUIP_CATALOG_SIZE 6
 
 enum SlotType {
@@ -35,6 +40,8 @@ struct Player {
     int max_stamina;
     int base_max_stamina;
     int gold;
+    int attack;
+    int defense;
     int x, y;
     int inventory[INV_SIZE];
     struct Equipment equipment[SLOT_COUNT];
@@ -54,6 +61,12 @@ void player_rest(struct Player *p, struct GameTime *t);
 void player_spend_stamina(struct Player *p, int amount);
 // Пересчитываем максимумы: базовое значение плюс бонусы всей экипировки
 void player_recalc_stats(struct Player *p);
+// Получаем урон, здоровье не уходит ниже нуля
+void player_take_damage(struct Player *p, int damage);
+// Восстанавливаем здоровье и выносливость, но не выше максимума
+void player_heal(struct Player *p, int hp, int stamina);
+// Кладём предмет в первый свободный слот, возвращаем 0 если рюкзак полон
+int  inventory_add(struct Player *p, int item_id);
 
 // Показать инвентарь
 void inventory_show(const struct Player *p, char names[][MAX_NAME]);

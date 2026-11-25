@@ -90,9 +90,13 @@ struct Player *player_create(void) {
     p->max_stamina = START_MAX_STAMINA;
     p->stamina = START_MAX_STAMINA;
     p->gold = START_GOLD;
+    p->attack = START_ATTACK;
+    p->defense = START_DEFENSE;
     p->x = 0;
     p->y = 0;
-    for (i = 0; i < INV_SIZE; i++) p->inventory[i] = i;
+    for (i = 0; i < INV_SIZE; i++) p->inventory[i] = EMPTY_ITEM;
+    p->inventory[1] = ITEM_BREAD;
+    p->inventory[2] = ITEM_TORCH;
     for (i = 0; i < SLOT_COUNT; i++) clear_slot(p, i);
 
     printf("Персонаж создан по адресу %p.\n", (void*)p);
@@ -125,8 +129,9 @@ void player_print_card(const struct Player *p, const struct GameTime *t, char na
 
 // Строка состояния (HUD) во время похода
 void player_print_hud(const struct Player *p, int floor, const struct GameTime *t) {
-    printf("HP: %d/%d | Выносливость: %d/%d | Золото: %d | Этаж: %d | Время: %02d:00\n",
-           p->hp, p->max_hp, p->stamina, p->max_stamina, p->gold, floor, time_clock_hour(t));
+    printf("HP: %d/%d | Выносливость: %d/%d | Золото: %d | Этаж: %d | Время: %02d:00 | Атака: %d | Защита: %d\n",
+           p->hp, p->max_hp, p->stamina, p->max_stamina, p->gold, floor, time_clock_hour(t),
+           p->attack, p->defense);
 }
 
 
@@ -395,4 +400,34 @@ void price_report(const struct Player *p, const struct GameTime *t, char names[]
 
     fclose(out);
     printf("\nСохранено в %s.\n", REPORT_FILE);
+}
+
+
+// Получаем урон, здоровье не уходит ниже нуля
+void player_take_damage(struct Player *p, int damage) {
+    p->hp -= damage;
+    if (p->hp < 0) p->hp = 0;
+}
+
+
+// Восстанавливаем здоровье и выносливость, но не выше максимума
+void player_heal(struct Player *p, int hp, int stamina) {
+    p->hp += hp;
+    if (p->hp > p->max_hp) p->hp = p->max_hp;
+    p->stamina += stamina;
+    if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
+}
+
+
+// Кладём предмет в первый свободный слот, возвращаем 0 если рюкзак полон
+int inventory_add(struct Player *p, int item_id) {
+    int i;
+
+    for (i = 0; i < INV_SIZE; i++) {
+        if (p->inventory[i] == EMPTY_ITEM) {
+            p->inventory[i] = item_id;
+            return 1;
+        }
+    }
+    return 0;
 }

@@ -25,11 +25,9 @@ static int allocate_cells(struct Map *map, int w, int h) {
 }
 
 
-// Заполняем карту: стены по краям, зеркало посередине, препятствия слева
+// Заполняем карту: стены по краям, зеркало посередине, остальное - пол
 static void fill_map(struct Map *map) {
-    int x, y, chance;
-
-    chance = random_range(OBST_MIN, OBST_MAX);
+    int x, y;
 
     for (y = 0; y < map->height; y++) {
         for (x = 0; x < map->width; x++) {
@@ -37,9 +35,6 @@ static void fill_map(struct Map *map) {
                 map->cells[y][x] = CELL_WALL;
             } else if (x == map->mirror_x) {
                 map->cells[y][x] = CELL_MIRROR;
-            } else if (x < map->mirror_x && rand() % PERCENT < chance) {
-                if (rand() % 2 == 0) map->cells[y][x] = CELL_TREE;
-                else map->cells[y][x] = CELL_ROCK;
             } else {
                 map->cells[y][x] = CELL_FLOOR;
             }
@@ -48,38 +43,7 @@ static void fill_map(struct Map *map) {
 }
 
 
-// Прокладываем проход от одной клетки к другой, чтобы до цели можно было дойти
-static void carve_path(struct Map *map, int x1, int y1, int x2, int y2) {
-    int x = x1;
-    int y = y1;
-
-    map->cells[y][x] = CELL_FLOOR;
-    while (x != x2) {
-        if (x < x2) x++;
-        else x--;
-        map->cells[y][x] = CELL_FLOOR;
-    }
-    while (y != y2) {
-        if (y < y2) y++;
-        else y--;
-        map->cells[y][x] = CELL_FLOOR;
-    }
-}
-
-
-// Копируем левую половину в правую зеркально
-static void mirror_left_half(struct Map *map) {
-    int x, y;
-
-    for (y = 1; y < map->height - 1; y++) {
-        for (x = 1; x < map->mirror_x; x++) {
-            map->cells[y][map->width - 1 - x] = map->cells[y][x];
-        }
-    }
-}
-
-
-// Ставим героя, рычаг и выход, и делаем проходы между ними
+// Ставим героя слева, рычаг тоже слева, а выход в зеркальной от героя клетке
 static void place_objects(struct Map *map, struct Player *player) {
     int lever_x, lever_y;
 
@@ -91,17 +55,12 @@ static void place_objects(struct Map *map, struct Player *player) {
         lever_y = random_range(1, map->height - 2);
     } while (lever_x == player->x && lever_y == player->y);
 
-    carve_path(map, player->x, player->y, lever_x, lever_y);
-    carve_path(map, lever_x, lever_y, map->mirror_x - 1, lever_y);
-
-    mirror_left_half(map);
-
     map->cells[lever_y][lever_x] = CELL_LEVER;
     map->cells[player->y][map->width - 1 - player->x] = CELL_EXIT;
 }
 
 
-// Создаём новую карту (структуру и массив) для этажа floor
+// Создаём новую карту (структуру, массив клеток и объекты) для этажа floor
 struct Map *map_create(int floor, struct Player *player) {
     struct Map *map;
     int w, h;
@@ -133,16 +92,24 @@ struct Map *map_create(int floor, struct Player *player) {
     fill_map(map);
     place_objects(map, player);
 
+    map->entities = entities_create(map, player, &map->entity_count);
+    if (map->entities == NULL) {
+        map_free(&map);
+        return NULL;
+    }
+
     printf("\n[Карта %dx%d создана по адресу %p]\n", w, h, (void*)map);
     return map;
 }
 
 
-// Освобождаем память карты: сначала строки, потом массив указателей, потом структуру
+// Освобождаем память карты: объекты, строки, массив указателей и саму структуру
 void map_free(struct Map **map) {
     int i;
 
     if (map == NULL || *map == NULL) return;
+
+    entities_free(&(*map)->entities);
 
     // сначала освобождаем каждую строку
     for (i = 0; i < (*map)->height; i++) free((*map)->cells[i]);
@@ -155,17 +122,22 @@ void map_free(struct Map **map) {
 }
 
 
-// Какой символ рисовать в клетке: пока зеркало закрыто, справа показываем отражения героя и рычага
-static char cell_to_draw(const struct Map *map, const struct Player *player, int x, int y) {
-    int mirror_pos;
+// Какой символ стоит в клетке: герой, объект или сама клетка карты
+static char cell_symbol(const struct Map *map, const struct Player *player, int x, int y) {
+    const struct Entity *entity;
 
     if (x == player->x && y == player->y) return CELL_HERO;
-    if (!map->mirror_open && x > map->mirror_x) {
-        mirror_pos = map->width - 1 - x;
-        if (mirror_pos == player->x && y == player->y) return CELL_HERO;
-        if (map->cells[y][mirror_pos] == CELL_LEVER) return CELL_LEVER;
-    }
+    entity = entity_find(map->entities, map->entity_count, x, y);
+    if (entity != NULL) return entity->symbol;
     return map->cells[y][x];
+}
+
+
+// Какой символ рисовать: пока зеркало закрыто, справа видно отражение левой половины (и выход)
+static char cell_to_draw(const struct Map *map, const struct Player *player, int x, int y) {
+    if (!map->mirror_open && x > map->mirror_x && map->cells[y][x] != CELL_EXIT)
+        return cell_symbol(map, player, map->width - 1 - x, y);
+    return cell_symbol(map, player, x, y);
 }
 
 
@@ -178,9 +150,11 @@ void map_print(const struct Map *map, const struct Player *player) {
         for (x = 0; x < map->width; x++) printf("%c", cell_to_draw(map, player, x, y));
         printf("\n");
     }
-    printf("%c-герой %c-стена %c-зеркало %c-дерево %c-камень %c-рычаг %c-выход\n",
-           CELL_HERO, CELL_WALL, CELL_MIRROR, CELL_TREE, CELL_ROCK, CELL_LEVER, CELL_EXIT);
-    if (!map->mirror_open) printf("За зеркалом - отражение героя и рычага.\n");
+    printf("%c-герой %c-стена %c-зеркало %c-рычаг %c-выход\n",
+           CELL_HERO, CELL_WALL, CELL_MIRROR, CELL_LEVER, CELL_EXIT);
+    printf("%c-дерево %c-камень %c-лечебный куст %c-монстр\n",
+           SYMBOL_TREE, SYMBOL_ROCK, SYMBOL_HEAL, SYMBOL_MONSTER);
+    if (!map->mirror_open) printf("За зеркалом - отражение левой половины.\n");
     else printf("Зеркало исчезло! Идите к выходу.\n");
 }
 
@@ -228,21 +202,29 @@ static void open_mirror(struct Map *map) {
 }
 
 
-// Пробуем сделать шаг: проверяем зеркало и препятствия, срабатывают рычаг и выход
-enum MoveResult map_move(struct Map *map, struct Player *player, enum Direction dir) {
-    int nx = player->x;
-    int ny = player->y;
+// Считаем координаты клетки, в которую хочет шагнуть герой
+void map_target(const struct Player *player, enum Direction dir, int *x, int *y) {
+    *x = player->x;
+    *y = player->y;
 
-    if (dir == DIR_UP) ny--;
-    else if (dir == DIR_DOWN) ny++;
-    else if (dir == DIR_LEFT) nx--;
-    else if (dir == DIR_RIGHT) nx++;
+    if (dir == DIR_UP) (*y)--;
+    else if (dir == DIR_DOWN) (*y)++;
+    else if (dir == DIR_LEFT) (*x)--;
+    else if (dir == DIR_RIGHT) (*x)++;
+}
+
+
+// Пробуем сделать шаг: проверяем зеркало и стены, срабатывают рычаг и выход
+enum MoveResult map_move(struct Map *map, struct Player *player, enum Direction dir) {
+    int nx, ny;
+
+    map_target(player, dir, &nx, &ny);
 
     if (map->cells[ny][nx] == CELL_MIRROR) {
         printf("Это зеркало, сквозь него не пройти. Найдите рычаг!\n");
         return MOVE_BLOCKED;
     }
-    if (!is_passable(map, nx, ny)) {
+    if (!is_passable(map, nx, ny) || entity_find(map->entities, map->entity_count, nx, ny) != NULL) {
         printf("Туда нельзя, там препятствие!\n");
         return MOVE_BLOCKED;
     }

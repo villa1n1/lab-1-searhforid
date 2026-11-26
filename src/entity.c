@@ -150,3 +150,73 @@ void entities_free(struct Entity **entities) {
     free(*entities);
     *entities = NULL;
 }
+
+
+// Название объекта для сообщений
+static const char *entity_title(enum EntityType type) {
+    switch (type) {
+        case ENT_TREE:    return "дерево";
+        case ENT_ROCK:    return "камень";
+        case ENT_HEAL:    return "лечебный куст";
+        case ENT_MONSTER: return "монстр";
+        default:          return "?";
+    }
+}
+
+
+// Добываем ресурс: уменьшаем прочность, при разрушении кладём предмет в рюкзак
+static void mine_resource(struct Entity *e, struct Player *player, struct AdventureStats *stats,
+                          char names[][MAX_NAME], char *event) {
+    char text[EVENT_SIZE];
+
+    e->hp -= player->attack;
+    if (e->hp > 0) {
+        snprintf(text, sizeof(text), "Удар по объекту (%s): -%d, прочность %d из %d.",
+                 entity_title(e->type), player->attack, e->hp, e->max_hp);
+        event_add(event, text);
+        return;
+    }
+
+    e->is_alive = 0;
+    stats->resources++;
+    if (inventory_add(player, e->drop_item_id)) {
+        snprintf(text, sizeof(text), "Вы разрубили объект и получили: %s!", names[e->drop_item_id]);
+    } else {
+        snprintf(text, sizeof(text), "Объект разрушен (%s). Рюкзак полон! Ресурс пропал.",
+                 entity_title(e->type));
+    }
+    event_add(event, text);
+}
+
+
+// Собираем лечебный куст: восстанавливаем здоровье и выносливость
+static void use_heal(struct Entity *e, struct Player *player, char *event) {
+    char text[EVENT_SIZE];
+    int old_hp = player->hp;
+    int old_stamina = player->stamina;
+
+    player_heal(player, HEAL_HP, HEAL_STAMINA);
+    e->is_alive = 0;
+    snprintf(text, sizeof(text), "Вы собрали лечебный куст: здоровье +%d, выносливость +%d.",
+             player->hp - old_hp, player->stamina - old_stamina);
+    event_add(event, text);
+}
+
+
+// Взаимодействие героя с объектом: добыча, сбор куста или бой
+enum InteractResult entity_interact(struct Entity *e, struct Player *player, struct AdventureStats *stats,
+                                    char names[][MAX_NAME], char *event) {
+    switch (e->type) {
+        case ENT_TREE:
+        case ENT_ROCK:
+            mine_resource(e, player, stats, names, event);
+            break;
+        case ENT_HEAL:
+            use_heal(e, player, event);
+            return INTERACT_MOVE;
+        case ENT_MONSTER:
+            event_add(event, "Путь преграждает монстр.");
+            break;
+    }
+    return INTERACT_STAY;
+}

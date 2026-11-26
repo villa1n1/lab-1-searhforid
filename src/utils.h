@@ -10,6 +10,8 @@
 #define MAX_ITEM_ID    9
 #define INV_SIZE       10
 #define MAX_PRICES     64
+// размер строки "Последнее событие"
+#define EVENT_SIZE     512
 
 #define ITEMS_FILE     "data/items.txt"
 #define PRICES_FILE    "data/input.txt"
@@ -69,5 +71,11 @@ void load_item_names(char names[][MAX_NAME]);
 int  load_prices(char names[][MAX_NAME], int prices[], int max);
 // Открываем файл и сообщаем, если не получилось
 FILE *open_file(const char *path, const char *mode);
+// Дописываем текст к строке события через пробел
+void event_add(char *event, const char *text);
+// Очищаем экран консоли
+void clear_screen(void);
+// Ждём, пока пользователь нажмёт Enter
+void wait_enter(const char *message);
 
 #endif

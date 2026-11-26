@@ -53,6 +53,6 @@ enum Direction read_direction(void);
 // Считаем координаты клетки, в которую хочет шагнуть герой
 void map_target(const struct Player *player, enum Direction dir, int *x, int *y);
 // Пробуем сделать шаг: проверяем зеркало и стены, срабатывают рычаг и выход
-enum MoveResult map_move(struct Map *map, struct Player *player, enum Direction dir);
+enum MoveResult map_move(struct Map *map, struct Player *player, enum Direction dir, char *event);
 
 #endif

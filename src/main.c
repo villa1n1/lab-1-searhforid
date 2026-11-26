@@ -177,7 +177,7 @@ static void handle_player_action(struct Game *game, int choice) {
         case MENU_QUICK: inventory_quick(p, names); break;
         case MENU_FIND: inventory_find(p, names); break;
         case MENU_DIARY: diary_write(p, &game->time, names); break;
-        case MENU_ADVENTURE: adventure_run(p, &game->time); break;
+        case MENU_ADVENTURE: adventure_run(p, &game->time, names); break;
         case MENU_PRICES: price_report(p, &game->time, names); break;
         case MENU_EQUIPMENT: equipment_menu(p, game->catalog); break;
         default: break;

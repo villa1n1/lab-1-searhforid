@@ -215,17 +215,17 @@ void map_target(const struct Player *player, enum Direction dir, int *x, int *y)
 
 
 // Пробуем сделать шаг: проверяем зеркало и стены, срабатывают рычаг и выход
-enum MoveResult map_move(struct Map *map, struct Player *player, enum Direction dir) {
+enum MoveResult map_move(struct Map *map, struct Player *player, enum Direction dir, char *event) {
     int nx, ny;
 
     map_target(player, dir, &nx, &ny);
 
     if (map->cells[ny][nx] == CELL_MIRROR) {
-        printf("Это зеркало, сквозь него не пройти. Найдите рычаг!\n");
+        event_add(event, "Это зеркало, сквозь него не пройти. Найдите рычаг!");
         return MOVE_BLOCKED;
     }
-    if (!is_passable(map, nx, ny) || entity_find(map->entities, map->entity_count, nx, ny) != NULL) {
-        printf("Туда нельзя, там препятствие!\n");
+    if (!is_passable(map, nx, ny)) {
+        event_add(event, "Туда нельзя, там стена!");
         return MOVE_BLOCKED;
     }
 
@@ -233,7 +233,7 @@ enum MoveResult map_move(struct Map *map, struct Player *player, enum Direction 
     player->y = ny;
 
     if (map->cells[ny][nx] == CELL_LEVER) {
-        printf("Щёлк! Вы дёрнули рычаг - зеркало исчезло, проход во вторую половину открыт!\n");
+        event_add(event, "Щёлк! Вы дёрнули рычаг - зеркало исчезло, проход во вторую половину открыт!");
         map->cells[ny][nx] = CELL_FLOOR;
         open_mirror(map);
     } else if (map->cells[ny][nx] == CELL_EXIT) {

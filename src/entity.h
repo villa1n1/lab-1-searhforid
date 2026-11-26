@@ -28,6 +28,10 @@
 #define ITEM_IRON             4
 #define ITEM_POTION           6
 
+// сколько восстанавливает лечебный куст
+#define HEAL_HP               20
+#define HEAL_STAMINA          10
+
 enum EntityType {
     ENT_TREE = 0,
     ENT_ROCK,
@@ -47,6 +51,17 @@ struct Entity {
     int is_alive;
 };
 
+// статистика одной вылазки
+struct AdventureStats {
+    int resources;
+    int monsters;
+};
+
+enum InteractResult {
+    INTERACT_STAY = 0,
+    INTERACT_MOVE
+};
+
 struct Map;
 
 // Создаём массив объектов этажа в динамической памяти
@@ -55,5 +70,8 @@ struct Entity *entities_create(const struct Map *map, const struct Player *playe
 void entities_free(struct Entity **entities);
 // Ищем живой объект в клетке (NULL если там никого)
 struct Entity *entity_find(struct Entity *entities, int count, int x, int y);
+// Взаимодействие героя с объектом: добыча, сбор куста или бой
+enum InteractResult entity_interact(struct Entity *e, struct Player *player, struct AdventureStats *stats,
+                                    char names[][MAX_NAME], char *event);
 
 #endif

@@ -1,11 +1,22 @@
 // adventure.c - поход героя по башне
 #include <stdio.h>
+#include <string.h>
 #include "adventure.h"
 
+// всё, что нужно во время одной вылазки
+struct Adventure {
+    struct Player *player;
+    struct GameTime *time;
+    struct Map *map;
+    char (*names)[MAX_NAME];
+    struct AdventureStats stats;
+    char event[EVENT_SIZE];
+};
 
-// Проверяем, можно ли идти в поход: нужны силы и время не должно быть ночью
+
+// Проверяем, можно ли идти в поход: нужны здоровье, силы и время не должно быть ночью
 static int can_start(const struct Player *player, const struct GameTime *time) {
-    if (player->stamina <= 0) {
+    if (player->hp <= 0 || player->stamina <= 0) {
         printf("У героя нет сил для похода. Сначала нужно отдохнуть.\n");
         return 0;
     }
@@ -17,85 +28,120 @@ static int can_start(const struct Player *player, const struct GameTime *time) {
 }
 
 
-// Герой потерял сознание: спасатели забирают половину золота
-static void faint(struct Player *player) {
-    int fee = player->gold / FAINT_GOLD_DIVIDER;
+// Герой выдохся, если нет здоровья или сил, либо уже 02:00 ночи
+static int hero_is_exhausted(const struct Adventure *a) {
+    return a->player->hp <= 0 || a->player->stamina <= 0 || time_is_night(a->time);
+}
 
-    printf("\n%s падает без сил! Спасательная служба доставила героя домой.\n", player->name);
-    printf("За услуги спасателей взято золота: %d.\n", fee);
-    player->gold -= fee;
+
+// Отрисовка: очищаем экран, рисуем карту, строку состояния и последнее событие
+static void render(const struct Adventure *a) {
+    clear_screen();
+    map_print(a->map, a->player);
+    player_print_hud(a->player, a->map->floor, a->time);
+    printf("Последнее событие: %s\n", a->event);
+}
+
+
+// Обновление: взаимодействуем с объектом или делаем шаг
+static enum MoveResult update(struct Adventure *a, enum Direction dir) {
+    struct Entity *target;
+    enum MoveResult result;
+    int x, y;
+
+    a->event[0] = '\0';
+    map_target(a->player, dir, &x, &y);
+    target = entity_find(a->map->entities, a->map->entity_count, x, y);
+
+    // если в клетке объект, то вместо шага происходит действие
+    if (target != NULL) {
+        player_spend_stamina(a->player, ACTION_COST);
+        if (entity_interact(target, a->player, &a->stats, a->names, a->event) == INTERACT_MOVE) {
+            a->player->x = x;
+            a->player->y = y;
+        }
+        return MOVE_OK;
+    }
+
+    result = map_move(a->map, a->player, dir, a->event);
+    // каждый успешный шаг тратит выносливость
+    if (result != MOVE_BLOCKED) player_spend_stamina(a->player, STEP_COST);
+    if (strlen(a->event) == 0) event_add(a->event, "Вы сделали шаг.");
+    return result;
 }
 
 
 // Переход на новый этаж: награда, трата сил и времени, старая карта освобождается
-static struct Map *next_floor(struct Map *map, struct Player *player, struct GameTime *time) {
-    int reward = GOLD_PER_FLOOR * map->floor;
-    int next_number = map->floor + 1;
+static void next_floor(struct Adventure *a) {
+    int reward = GOLD_PER_FLOOR * a->map->floor;
+    int next_number = a->map->floor + 1;
+    char text[EVENT_SIZE];
 
-    player->gold += reward;
-    player_spend_stamina(player, FLOOR_COST);
-    time_add_hours(time, FLOOR_HOURS);
-    printf("Вы нашли выход! Этаж %d пройден, награда: %d золота.\n", map->floor, reward);
+    a->player->gold += reward;
+    player_spend_stamina(a->player, FLOOR_COST);
+    time_add_hours(a->time, FLOOR_HOURS);
+    snprintf(text, sizeof(text), "Этаж %d пройден, награда: %d золота.", a->map->floor, reward);
+    event_add(a->event, text);
 
-    map_free(&map);
-    if (player->stamina <= 0 || time_is_night(time)) return NULL;
-    return map_create(next_number, player);
+    printf("\n%s\n", text);
+    map_free(&a->map);
+    if (hero_is_exhausted(a)) return;
+
+    a->map = map_create(next_number, a->player);
+    if (a->map != NULL) wait_enter("Нажмите Enter, чтобы подняться на следующий этаж...");
 }
 
 
-// Герой выдохся, если нет сил или уже 02:00 ночи
-static int hero_is_exhausted(const struct Player *player, const struct GameTime *time) {
-    return player->stamina <= 0 || time_is_night(time);
+// Герой потерял сознание: спасатели забирают половину золота, герой просыпается утром дома
+static void faint(struct Adventure *a) {
+    int fee = a->player->gold / FAINT_GOLD_DIVIDER;
+
+    printf("\nПоследнее событие: %s\n", a->event);
+    printf("%s падает без сил! Спасательная служба доставила героя домой.\n", a->player->name);
+    printf("За услуги спасателей взято золота: %d.\n", fee);
+    a->player->gold -= fee;
+    player_rest(a->player, a->time);
 }
 
 
-// Главный цикл похода: рисуем карту, читаем направление, двигаем героя
-void adventure_run(struct Player *player, struct GameTime *time) {
-    struct Map *map;
+// Главный цикл похода: ввод, обновление, отрисовка
+void adventure_run(struct Player *player, struct GameTime *time, char names[][MAX_NAME]) {
+    struct Adventure a;
     enum Direction dir;
-    enum MoveResult result;
-    int steps = 0;
     int fainted = 0;
 
     if (!can_start(player, time)) return;
 
-    map = map_create(1, player);
-    if (map == NULL) return;
+    a.player = player;
+    a.time = time;
+    a.names = names;
+    a.stats.resources = 0;
+    a.stats.monsters = 0;
+    a.event[0] = '\0';
+    a.map = map_create(1, player);
+    if (a.map == NULL) return;
 
-    printf("\n%s входит в Зеркальную башню!\n", player->name);
+    event_add(a.event, "Вы вошли в Зеркальную башню.");
 
-    while (1) {
-        player_print_hud(player, map->floor, time);
-        map_print(map, player);
+    while (a.map != NULL) {
+        render(&a);
 
+        // ввод
         dir = read_direction();
         if (dir == DIR_QUIT) {
-            printf("%s вернулся домой. Золото осталось при нём: %d. Шагов сделано: %d\n",
-                   player->name, player->gold, steps);
+            printf("%s вернулся домой. Золото осталось при нём: %d.\n", player->name, player->gold);
             break;
         }
 
-        result = map_move(map, player, dir);
-        // упёрлись в препятствие - шаг не засчитываем
-        if (result == MOVE_BLOCKED) continue;
-
-        steps++;
-        // каждый успешный шаг тратит выносливость
-        player_spend_stamina(player, STEP_COST);
-
-        if (result == MOVE_EXIT) {
-            map = next_floor(map, player, time);
-            if (map == NULL) {
-                fainted = hero_is_exhausted(player, time);
-                break;
-            }
-        } else if (hero_is_exhausted(player, time)) {
+        // обновление
+        if (update(&a, dir) == MOVE_EXIT) next_floor(&a);
+        if (hero_is_exhausted(&a)) {
             fainted = 1;
             break;
         }
     }
 
-    // при обмороке забираем плату, а память карты освобождаем в любом случае
-    if (fainted) faint(player);
-    map_free(&map);
+    // при обмороке забираем плату, а память этажа освобождаем в любом случае
+    if (fainted) faint(&a);
+    map_free(&a.map);
 }

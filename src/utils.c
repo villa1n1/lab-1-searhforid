@@ -4,6 +4,12 @@
 #include <string.h>
 #include "utils.h"
 
+#ifdef _WIN32
+#define CLEAR_COMMAND "cls"
+#else
+#define CLEAR_COMMAND "clear"
+#endif
+
 
 // Если пользователь ввёл слишком длинную строку, выбрасываем остаток, чтобы он не попал в следующий ввод
 static void discard_rest_of_line(const char *buf) {
@@ -231,4 +237,26 @@ FILE *open_file(const char *path, const char *mode) {
 
     if (!f) printf("Не удалось открыть %s.\n", path);
     return f;
+}
+
+
+// Дописываем текст к строке события через пробел
+void event_add(char *event, const char *text) {
+    if (strlen(event) > 0) strncat(event, " ", EVENT_SIZE - strlen(event) - 1);
+    strncat(event, text, EVENT_SIZE - strlen(event) - 1);
+}
+
+
+// Очищаем экран консоли
+void clear_screen(void) {
+    system(CLEAR_COMMAND);
+}
+
+
+// Ждём, пока пользователь нажмёт Enter
+void wait_enter(const char *message) {
+    char buf[INPUT_SIZE];
+
+    printf("%s", message);
+    read_line(buf, sizeof(buf));
 }

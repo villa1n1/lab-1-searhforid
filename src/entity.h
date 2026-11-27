@@ -32,6 +32,13 @@
 #define HEAL_HP               20
 #define HEAL_STAMINA          10
 
+// бой: урон = атака - защита / DEFENSE_DIVIDER, но не меньше MIN_DAMAGE
+#define DEFENSE_DIVIDER       2
+#define MIN_DAMAGE            1
+// награда за монстра
+#define MONSTER_GOLD          15
+#define TROPHY_CHANCE         50
+
 enum EntityType {
     ENT_TREE = 0,
     ENT_ROCK,

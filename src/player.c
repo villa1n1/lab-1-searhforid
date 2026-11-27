@@ -25,6 +25,14 @@ static const char *slot_title(enum SlotType slot) {
 }
 
 
+// Состояние щита для строки HUD
+static const char *shield_title(const struct Player *p) {
+    if (p->shield_active) return "активен";
+    if (p->shield_used) return "использован";
+    return "готов";
+}
+
+
 // Печатаем название вещи и её бонусы
 static void print_equipment_line(const struct Equipment *e) {
     printf("%s +%d HP, +%d выносливости", e->name, e->bonus_hp, e->bonus_stamina);
@@ -92,6 +100,7 @@ struct Player *player_create(void) {
     p->gold = START_GOLD;
     p->attack = START_ATTACK;
     p->defense = START_DEFENSE;
+    player_reset_shield(p);
     p->x = 0;
     p->y = 0;
     for (i = 0; i < INV_SIZE; i++) p->inventory[i] = EMPTY_ITEM;
@@ -129,9 +138,9 @@ void player_print_card(const struct Player *p, const struct GameTime *t, char na
 
 // Строка состояния (HUD) во время похода
 void player_print_hud(const struct Player *p, int floor, const struct GameTime *t) {
-    printf("HP: %d/%d | Выносливость: %d/%d | Золото: %d | Этаж: %d | Время: %02d:00 | Атака: %d | Защита: %d\n",
+    printf("HP: %d/%d | Выносливость: %d/%d | Золото: %d | Этаж: %d | Время: %02d:00 | Атака: %d | Защита: %d | Щит: %s\n",
            p->hp, p->max_hp, p->stamina, p->max_stamina, p->gold, floor, time_clock_hour(t),
-           p->attack, p->defense);
+           p->attack, p->defense, shield_title(p));
 }
 
 
@@ -430,4 +439,31 @@ int inventory_add(struct Player *p, int item_id) {
         }
     }
     return 0;
+}
+
+
+// Новый этаж: щит снова готов к работе
+void player_reset_shield(struct Player *p) {
+    p->shield_active = 0;
+    p->shield_used = 0;
+}
+
+
+// Включаем щит, если здоровье упало низко (возвращаем 1, если включился)
+int player_try_shield(struct Player *p) {
+    if (p->shield_used || p->hp <= 0) return 0;
+    if (p->hp * PERCENT >= p->max_hp * SHIELD_HP_PERCENT) return 0;
+
+    p->shield_active = 1;
+    p->shield_used = 1;
+    return 1;
+}
+
+
+// Щит поглощает одну атаку (возвращаем 1, если атака заблокирована)
+int player_block_with_shield(struct Player *p) {
+    if (!p->shield_active) return 0;
+
+    p->shield_active = 0;
+    return 1;
 }

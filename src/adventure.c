@@ -88,6 +88,8 @@ static void next_floor(struct Adventure *a) {
     if (hero_is_exhausted(a)) return;
 
     a->map = map_create(next_number, a->player);
+    // щит можно использовать один раз на каждом этаже
+    player_reset_shield(a->player);
     if (a->map != NULL) wait_enter("Нажмите Enter, чтобы подняться на следующий этаж...");
 }
 
@@ -120,6 +122,7 @@ void adventure_run(struct Player *player, struct GameTime *time, char names[][MA
     a.event[0] = '\0';
     a.map = map_create(1, player);
     if (a.map == NULL) return;
+    player_reset_shield(player);
 
     event_add(a.event, "Вы вошли в Зеркальную башню.");
 

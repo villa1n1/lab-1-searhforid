@@ -203,6 +203,77 @@ static void use_heal(struct Entity *e, struct Player *player, char *event) {
 }
 
 
+// Урон по формуле из задания: атака бьющего минус половина защиты цели, минимум 1
+static int calc_damage(int attack, int defense) {
+    int damage = attack - defense / DEFENSE_DIVIDER;
+
+    if (damage < MIN_DAMAGE) return MIN_DAMAGE;
+    return damage;
+}
+
+
+// Награда за победу: золото и с некоторым шансом трофей в рюкзак
+static void defeat_monster(struct Entity *e, struct Player *player, struct AdventureStats *stats,
+                           char names[][MAX_NAME], char *event) {
+    char text[EVENT_SIZE];
+
+    e->is_alive = 0;
+    stats->monsters++;
+    player->gold += MONSTER_GOLD;
+    snprintf(text, sizeof(text), "Монстр повержен! Награда: %d золота.", MONSTER_GOLD);
+    event_add(event, text);
+
+    if (random_range(1, PERCENT) > TROPHY_CHANCE) return;
+
+    if (inventory_add(player, e->drop_item_id)) {
+        snprintf(text, sizeof(text), "Трофей: %s.", names[e->drop_item_id]);
+        event_add(event, text);
+    } else {
+        event_add(event, "Рюкзак полон! Трофей пропал.");
+    }
+}
+
+
+// Ответный удар монстра по герою (магический щит может его заблокировать)
+static void monster_attack(const struct Entity *e, struct Player *player, char *event) {
+    char text[EVENT_SIZE];
+    int damage;
+
+    if (player_block_with_shield(player)) {
+        event_add(event, "Магический щит полностью заблокировал атаку монстра!");
+        return;
+    }
+
+    damage = calc_damage(e->attack, player->defense);
+    player_take_damage(player, damage);
+    snprintf(text, sizeof(text), "Монстр бьёт вас: -%d HP.", damage);
+    event_add(event, text);
+
+    if (player_try_shield(player)) {
+        event_add(event, "Второе дыхание: активирован магический щит!");
+    }
+}
+
+
+// Один обмен ударами: сначала бьёт герой, выживший монстр отвечает
+static void fight_monster(struct Entity *e, struct Player *player, struct AdventureStats *stats,
+                          char names[][MAX_NAME], char *event) {
+    char text[EVENT_SIZE];
+    int damage = calc_damage(player->attack, e->defense);
+
+    e->hp -= damage;
+    if (e->hp <= 0) {
+        snprintf(text, sizeof(text), "Вы ударили монстра: -%d.", damage);
+        event_add(event, text);
+        defeat_monster(e, player, stats, names, event);
+        return;
+    }
+    snprintf(text, sizeof(text), "Вы ударили монстра: -%d (HP %d из %d).", damage, e->hp, e->max_hp);
+    event_add(event, text);
+    monster_attack(e, player, event);
+}
+
+
 // Взаимодействие героя с объектом: добыча, сбор куста или бой
 enum InteractResult entity_interact(struct Entity *e, struct Player *player, struct AdventureStats *stats,
                                     char names[][MAX_NAME], char *event) {
@@ -215,7 +286,7 @@ enum InteractResult entity_interact(struct Entity *e, struct Player *player, str
             use_heal(e, player, event);
             return INTERACT_MOVE;
         case ENT_MONSTER:
-            event_add(event, "Путь преграждает монстр.");
+            fight_monster(e, player, stats, names, event);
             break;
     }
     return INTERACT_STAY;

@@ -11,6 +11,8 @@
 #define START_ATTACK       5
 #define START_DEFENSE      2
 #define EMPTY_ITEM         0
+// магический щит включается, когда здоровье ниже этого процента
+#define SHIELD_HP_PERCENT  50
 #define ITEM_TORCH         7
 #define ITEM_BREAD         9
 #define EQUIP_CATALOG_SIZE 6
@@ -42,6 +44,9 @@ struct Player {
     int gold;
     int attack;
     int defense;
+    // магический щит: активен ли сейчас и был ли уже использован на этом этаже
+    int shield_active;
+    int shield_used;
     int x, y;
     int inventory[INV_SIZE];
     struct Equipment equipment[SLOT_COUNT];
@@ -65,6 +70,12 @@ void player_recalc_stats(struct Player *p);
 void player_take_damage(struct Player *p, int damage);
 // Восстанавливаем здоровье и выносливость, но не выше максимума
 void player_heal(struct Player *p, int hp, int stamina);
+// Новый этаж: щит снова готов к работе
+void player_reset_shield(struct Player *p);
+// Включаем щит, если здоровье упало низко (возвращаем 1, если включился)
+int  player_try_shield(struct Player *p);
+// Щит поглощает одну атаку (возвращаем 1, если атака заблокирована)
+int  player_block_with_shield(struct Player *p);
 // Кладём предмет в первый свободный слот, возвращаем 0 если рюкзак полон
 int  inventory_add(struct Player *p, int item_id);
 

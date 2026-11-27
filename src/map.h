@@ -6,7 +6,6 @@
 
 #define MAP_MIN      5
 #define MAP_MAX      30
-#define PERCENT      100
 
 #define CELL_WALL    '#'
 #define CELL_FLOOR   '.'

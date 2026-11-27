@@ -12,6 +12,7 @@
 #define MAX_PRICES     64
 // размер строки "Последнее событие"
 #define EVENT_SIZE     512
+#define PERCENT        100
 
 #define ITEMS_FILE     "data/items.txt"
 #define PRICES_FILE    "data/input.txt"

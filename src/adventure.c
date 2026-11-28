@@ -11,6 +11,8 @@ struct Adventure {
     char (*names)[MAX_NAME];
     struct AdventureStats stats;
     char event[EVENT_SIZE];
+    // номер этажа, на котором сейчас (или закончилась) вылазка
+    int floor;
 };
 
 
@@ -90,7 +92,10 @@ static void next_floor(struct Adventure *a) {
     a->map = map_create(next_number, a->player);
     // щит можно использовать один раз на каждом этаже
     player_reset_shield(a->player);
-    if (a->map != NULL) wait_enter("Нажмите Enter, чтобы подняться на следующий этаж...");
+    if (a->map != NULL) {
+        a->floor = next_number;
+        wait_enter("Нажмите Enter, чтобы подняться на следующий этаж...");
+    }
 }
 
 
@@ -103,6 +108,20 @@ static void faint(struct Adventure *a) {
     printf("За услуги спасателей взято золота: %d.\n", fee);
     a->player->gold -= fee;
     player_rest(a->player, a->time);
+}
+
+
+// Дописываем краткий отчёт о вылазке в дневник
+static void write_report(const struct Adventure *a, int fainted) {
+    FILE *f = open_file(DIARY_FILE, "a");
+
+    if (!f) return;
+    fprintf(f, "Вылазка: %s | День %d, этаж %d | %s\n", a->player->name, a->time->day, a->floor,
+            fainted ? "обморок" : "вернулся домой");
+    fprintf(f, "  Добыто ресурсов: %d, побеждено монстров: %d\n\n",
+            a->stats.resources, a->stats.monsters);
+    fclose(f);
+    printf("Отчёт о вылазке записан в %s.\n", DIARY_FILE);
 }
 
 
@@ -120,7 +139,8 @@ void adventure_run(struct Player *player, struct GameTime *time, char names[][MA
     a.stats.resources = 0;
     a.stats.monsters = 0;
     a.event[0] = '\0';
-    a.map = map_create(1, player);
+    a.floor = 1;
+    a.map = map_create(a.floor, player);
     if (a.map == NULL) return;
     player_reset_shield(player);
 
@@ -144,6 +164,8 @@ void adventure_run(struct Player *player, struct GameTime *time, char names[][MA
         }
     }
 
+    // отчёт пишем до обморока, чтобы в нём был день самой вылазки
+    write_report(&a, fainted);
     // при обмороке забираем плату, а память этажа освобождаем в любом случае
     if (fainted) faint(&a);
     map_free(&a.map);

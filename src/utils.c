@@ -2,6 +2,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
+#include <errno.h>
+#include <limits.h>
 #include "utils.h"
 
 #ifdef _WIN32
@@ -24,14 +27,27 @@ static void discard_rest_of_line(const char *buf) {
 // Читаем целое число из строки (мусор после числа не принимаем)
 int read_int(int *out) {
     char buf[INPUT_SIZE];
-    char rest;
+    char *end;
+    long value;
 
     if (fgets(buf, sizeof(buf), stdin) == NULL) return INPUT_EOF;
-    discard_rest_of_line(buf);
-    if (sscanf(buf, "%d %c", out, &rest) != 1) {
+    if (strchr(buf, '\n') == NULL && !feof(stdin)) {
+        discard_rest_of_line(buf);
+        printf("Слишком длинная строка.\n");
+        return INPUT_BAD;
+    }
+    errno = 0;
+    value = strtol(buf, &end, 10);
+    if (end == buf || errno == ERANGE || value < INT_MIN || value > INT_MAX) {
         printf("Это не число!\n");
         return INPUT_BAD;
     }
+    while (isspace((unsigned char)*end)) end++;
+    if (*end != '\0') {
+        printf("После числа есть лишние символы!\n");
+        return INPUT_BAD;
+    }
+    *out = (int)value;
     return INPUT_OK;
 }
 
@@ -61,7 +77,7 @@ int read_line(char *out, int size) {
     }
     discard_rest_of_line(out);
     len = strlen(out);
-    if (len > 0 && out[len - 1] == '\n') out[len - 1] = '\0';
+    while (len > 0 && (out[len - 1] == '\n' || out[len - 1] == '\r')) out[--len] = '\0';
     return 1;
 }
 

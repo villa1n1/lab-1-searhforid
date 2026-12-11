@@ -184,13 +184,27 @@ void set_default_item_names(char names[][MAX_NAME]) {
 }
 
 
+/* Читаем целую строку файла и отбрасываем слишком длинные записи. */
+static int read_data_line(FILE *f, char *line, size_t size) {
+    size_t len;
+    int c;
+
+    if (!fgets(line, (int)size, f)) return 0;
+    len = strlen(line);
+    if (len && line[len - 1] != '\n' && !feof(f)) {
+        while ((c = fgetc(f)) != '\n' && c != EOF) {}
+        return -1;
+    }
+    while (len && isspace((unsigned char)line[len - 1])) line[--len] = '\0';
+    return 1;
+}
+
 // Загружаем названия предметов из файла (если файла нет - остаются по умолчанию)
 void load_item_names(char names[][MAX_NAME]) {
     FILE *f;
-    char line[INPUT_SIZE];
-    char *p;
-    size_t len;
-    int i;
+    char line[LINE_SIZE], *end;
+    long id;
+    int status;
 
     set_default_item_names(names);
 
@@ -199,16 +213,15 @@ void load_item_names(char names[][MAX_NAME]) {
         printf("%s не найден — используются базовые названия.\n", ITEMS_FILE);
         return;
     }
-    i = 0;
-    while (i < MAX_ITEMS && fgets(line, sizeof(line), f)) {
-        p = strchr(line, ' ');
-        if (!p) continue;
-        p++;
-        len = strlen(p);
-        if (len > 0 && p[len - 1] == '\n') p[len - 1] = '\0';
-        strncpy(names[i], p, MAX_NAME - 1);
-        names[i][MAX_NAME - 1] = '\0';
-        i++;
+    while ((status = read_data_line(f, line, sizeof(line))) != 0) {
+        if (status < 0) continue;
+        errno = 0;
+        id = strtol(line, &end, 10);
+        if (end == line || errno == ERANGE || id < 0 || id >= MAX_ITEMS ||
+            !isspace((unsigned char)*end)) continue;
+        while (isspace((unsigned char)*end)) end++;
+        if (!*end || strlen(end) >= MAX_NAME) continue;
+        strcpy(names[id], end);
     }
     fclose(f);
     printf("Каталог загружен из %s.\n", ITEMS_FILE);
@@ -219,9 +232,9 @@ void load_item_names(char names[][MAX_NAME]) {
 int load_prices(char names[][MAX_NAME], int prices[], int max) {
     FILE *f;
     char line[LINE_SIZE];
-    char *sp;
-    size_t len;
-    int count = 0;
+    char *sp, *end;
+    long price;
+    int count = 0, status;
 
     f = fopen(PRICES_FILE, "r");
     if (!f) {
@@ -229,19 +242,22 @@ int load_prices(char names[][MAX_NAME], int prices[], int max) {
         return -1;
     }
 
-    while (fgets(line, sizeof(line), f) && count < max) {
-        len = strlen(line);
-        if (len > 0 && line[len - 1] == '\n') line[len - 1] = '\0';
-        if (strlen(line) == 0) continue;
-
-        sp = strrchr(line, ' ');
-        if (!sp) continue;
+    while (count < max && (status = read_data_line(f, line, sizeof(line))) != 0) {
+        if (status < 0 || !line[0]) continue;
+        sp = line + strlen(line);
+        while (sp > line && !isspace((unsigned char)sp[-1])) sp--;
+        if (sp == line) continue;
+        errno = 0;
+        price = strtol(sp, &end, 10);
+        if (end == sp || *end || errno == ERANGE || price < 0 || price > INT_MAX) continue;
+        while (sp > line && isspace((unsigned char)sp[-1])) sp--;
         *sp = '\0';
-        strncpy(names[count], line, MAX_NAME - 1);
-        names[count][MAX_NAME - 1] = '\0';
-        prices[count] = atoi(sp + 1);
+        if (!line[0] || strlen(line) >= MAX_NAME) continue;
+        strcpy(names[count], line);
+        prices[count] = (int)price;
         count++;
     }
+    if (ferror(f)) { fclose(f); return -1; }
     fclose(f);
     return count;
 }

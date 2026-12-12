@@ -218,8 +218,16 @@ void map_target(const struct Player *player, enum Direction dir, int *x, int *y)
 enum MoveResult map_move(struct Map *map, struct Player *player, enum Direction dir, char *event) {
     int nx, ny;
 
+    if (dir != DIR_UP && dir != DIR_DOWN && dir != DIR_LEFT && dir != DIR_RIGHT) {
+        event_add(event, "Неизвестное направление.");
+        return MOVE_BLOCKED;
+    }
     map_target(player, dir, &nx, &ny);
 
+    if (nx < 0 || ny < 0 || nx >= map->width || ny >= map->height) {
+        event_add(event, "Дальше карты пути нет.");
+        return MOVE_BLOCKED;
+    }
     if (map->cells[ny][nx] == CELL_MIRROR) {
         event_add(event, "Это зеркало, сквозь него не пройти. Найдите рычаг!");
         return MOVE_BLOCKED;

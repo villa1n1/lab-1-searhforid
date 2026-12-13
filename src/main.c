@@ -28,7 +28,8 @@ enum MenuItem {
     MENU_EQUIPMENT,
     MENU_SAVE,
     MENU_LOAD,
-    MENU_STATS
+    MENU_STATS,
+    MENU_USE
 };
 
 enum TimeMenuItem {
@@ -102,6 +103,7 @@ static void print_menu(const struct Game *game) {
     printf("11) Оценка у скупщика\n");
     printf("12) Управление снаряжением\n");
     printf("13) Сохранить персонажа\n14) Загрузить персонажа\n15) Статистика\n");
+    printf("16) Использовать предмет\n");
     printf("Выбор: ");
 }
 
@@ -201,6 +203,7 @@ static void handle_player_action(struct Game *game, int choice) {
         case MENU_EQUIPMENT: equipment_menu(p, game->catalog); break;
         case MENU_SAVE: save_character(DEFAULT_SAVE_FILE, p, &game->time); break;
         case MENU_STATS: player_print_stats(p); break;
+        case MENU_USE: inventory_use(p, names); break;
         default: break;
     }
 }
@@ -232,6 +235,7 @@ static void handle_choice(struct Game *game, int choice) {
         case MENU_EQUIPMENT:
         case MENU_SAVE:
         case MENU_STATS:
+        case MENU_USE:
             handle_player_action(game, choice);
             break;
         case MENU_LOAD:

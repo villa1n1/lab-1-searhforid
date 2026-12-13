@@ -338,6 +338,31 @@ void inventory_drop(struct Player *p) {
     printf("Слот %d очищен.\n", idx);
 }
 
+// Используем зелье для здоровья или хлеб для выносливости.
+void inventory_use(struct Player *p, char names[][MAX_NAME]) {
+    int idx, item;
+    char prompt[INPUT_SIZE];
+
+    inventory_show(p, names);
+    sprintf(prompt, "Индекс слота (0-%d): ", INV_SIZE - 1);
+    if (read_int_range(prompt, 0, INV_SIZE - 1, &idx) != INPUT_OK) return;
+    item = p->inventory[idx];
+    if (item == ITEM_POTION) {
+        if (p->hp >= p->max_hp) { printf("Здоровье уже полное.\n"); return; }
+        player_heal(p, POTION_HEAL_HP, 0);
+        p->stats.heals++;
+    } else if (item == ITEM_BREAD) {
+        if (p->stamina >= p->max_stamina) { printf("Выносливость уже полная.\n"); return; }
+        player_heal(p, 0, BREAD_STAMINA);
+    } else {
+        printf("Этот предмет нельзя использовать.\n");
+        return;
+    }
+    p->inventory[idx] = EMPTY_ITEM;
+    printf("Использовано: %s. HP %d/%d, выносливость %d/%d.\n",
+           names[item], p->hp, p->max_hp, p->stamina, p->max_stamina);
+}
+
 
 // Быстрый доступ: меняем найденный предмет местами с нулевым слотом
 void inventory_quick(struct Player *p, char names[][MAX_NAME]) {

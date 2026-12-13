@@ -15,6 +15,9 @@
 #define SHIELD_HP_PERCENT  50
 #define ITEM_TORCH         7
 #define ITEM_BREAD         9
+#define ITEM_POTION        6
+#define POTION_HEAL_HP     20
+#define BREAD_STAMINA      10
 #define EQUIP_CATALOG_SIZE 6
 #define ACHIEVEMENT_COUNT 10
 
@@ -96,6 +99,8 @@ void inventory_show(const struct Player *p, char names[][MAX_NAME]);
 void inventory_put(struct Player *p, char names[][MAX_NAME]);
 // Выбросить предмет из слота
 void inventory_drop(struct Player *p);
+// Использовать расходуемый предмет из выбранного слота
+void inventory_use(struct Player *p, char names[][MAX_NAME]);
 // Быстрый доступ: меняем найденный предмет местами с нулевым слотом
 void inventory_quick(struct Player *p, char names[][MAX_NAME]);
 // Поиск предмета по названию

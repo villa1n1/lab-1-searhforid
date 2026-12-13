@@ -26,7 +26,6 @@
 #define ITEM_WOOD             1
 #define ITEM_STONE            2
 #define ITEM_IRON             4
-#define ITEM_POTION           6
 
 // сколько восстанавливает лечебный куст
 #define HEAL_HP               20

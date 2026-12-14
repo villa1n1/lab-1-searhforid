@@ -140,7 +140,9 @@ int time_is_night(const struct GameTime *t) {
 
 // Прибавляем часы
 void time_add_hours(struct GameTime *t, int hours) {
-    t->hour += hours;
+    int left = time_hours_left(t);
+    if (hours <= 0 || left == 0) return;
+    t->hour += hours < left ? hours : left;
 }
 
 

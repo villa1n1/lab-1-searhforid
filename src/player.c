@@ -107,6 +107,8 @@ struct Player *player_create(void) {
     p->inventory[1] = ITEM_BREAD;
     p->inventory[2] = ITEM_TORCH;
     for (i = 0; i < SLOT_COUNT; i++) clear_slot(p, i);
+    memset(&p->stats, 0, sizeof(p->stats));
+    p->stats.best_floor_seconds = -1;
 
     printf("Персонаж создан по адресу %p.\n", (void*)p);
     return p;
@@ -117,9 +119,51 @@ struct Player *player_create(void) {
 void player_free(struct Player **player) {
     if (player == NULL || *player == NULL) return;
 
+    player_print_stats(*player);
     printf("Память структуры по адресу %p освобождена\n", (void*)*player);
     free(*player);
     *player = NULL;
+}
+
+static const char *achievement_name(int index) {
+    static const char *names[ACHIEVEMENT_COUNT] = {
+        "Первая кровь", "Лесоповал", "Каменолом", "Целитель", "Охотник",
+        "Покоритель башни", "Богач", "Путник", "Быстрый этаж", "Ветеран"
+    };
+    return names[index];
+}
+
+void player_print_stats(const struct Player *p) {
+    int i;
+    printf("\n===== Статистика: %s =====\n", p->name);
+    printf("Шагов: %ld | Ресурсов: %ld (дерево %ld, камень %ld)\n",
+           p->stats.steps, p->stats.resources, p->stats.wood, p->stats.stone);
+    printf("Аптечек: %ld | Побеждено монстров: %ld\n", p->stats.heals, p->stats.monsters);
+    printf("Максимальный этаж: %d | Урон нанесён/получен: %d/%d\n",
+           p->stats.max_floor, p->stats.max_damage_dealt, p->stats.max_damage_taken);
+    if (p->stats.best_floor_seconds < 0) printf("Рекорд этажа: пока нет\n");
+    else printf("Рекорд этажа: %ld сек.\n", p->stats.best_floor_seconds);
+    printf("Время в игре: %ld сек.\nДостижения:\n", p->stats.total_game_seconds);
+    for (i = 0; i < ACHIEVEMENT_COUNT; i++)
+        printf("  [%c] %s\n", p->stats.achievements[i] ? 'X' : ' ', achievement_name(i));
+}
+
+void player_check_achievements(struct Player *p) {
+    int i;
+    int conditions[ACHIEVEMENT_COUNT] = {
+        p->stats.monsters >= 1, p->stats.wood >= 20, p->stats.stone >= 10,
+        p->stats.heals >= 1, p->stats.monsters >= 10, p->stats.max_floor >= 5,
+        p->gold >= 500, p->stats.steps >= 100,
+        p->stats.best_floor_seconds >= 0 && p->stats.best_floor_seconds <= 60,
+        p->stats.total_game_seconds >= 3600
+    };
+    for (i = 0; i < ACHIEVEMENT_COUNT; i++) {
+        if (conditions[i] && !p->stats.achievements[i]) {
+            p->stats.achievements[i] = 1;
+            p->gold += 10;
+            printf("Достижение «%s» получено! Награда: 10 золота.\n", achievement_name(i));
+        }
+    }
 }
 
 

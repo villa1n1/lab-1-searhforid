@@ -179,6 +179,9 @@ static void mine_resource(struct Entity *e, struct Player *player, struct Advent
 
     e->is_alive = 0;
     stats->resources++;
+    player->stats.resources++;
+    if (e->type == ENT_TREE) player->stats.wood++;
+    else player->stats.stone++;
     if (inventory_add(player, e->drop_item_id)) {
         snprintf(text, sizeof(text), "Вы разрубили объект и получили: %s!", names[e->drop_item_id]);
     } else {
@@ -196,6 +199,7 @@ static void use_heal(struct Entity *e, struct Player *player, char *event) {
     int old_stamina = player->stamina;
 
     player_heal(player, HEAL_HP, HEAL_STAMINA);
+    player->stats.heals++;
     e->is_alive = 0;
     snprintf(text, sizeof(text), "Вы собрали лечебный куст: здоровье +%d, выносливость +%d.",
              player->hp - old_hp, player->stamina - old_stamina);
@@ -219,6 +223,7 @@ static void defeat_monster(struct Entity *e, struct Player *player, struct Adven
 
     e->is_alive = 0;
     stats->monsters++;
+    player->stats.monsters++;
     player->gold += MONSTER_GOLD;
     snprintf(text, sizeof(text), "Монстр повержен! Награда: %d золота.", MONSTER_GOLD);
     event_add(event, text);
@@ -245,6 +250,7 @@ static void monster_attack(const struct Entity *e, struct Player *player, char *
     }
 
     damage = calc_damage(e->attack, player->defense);
+    if (damage > player->stats.max_damage_taken) player->stats.max_damage_taken = damage;
     player_take_damage(player, damage);
     snprintf(text, sizeof(text), "Монстр бьёт вас: -%d HP.", damage);
     event_add(event, text);
@@ -260,6 +266,7 @@ static void fight_monster(struct Entity *e, struct Player *player, struct Advent
                           char names[][MAX_NAME], char *event) {
     char text[EVENT_SIZE];
     int damage = calc_damage(player->attack, e->defense);
+    if (damage > player->stats.max_damage_dealt) player->stats.max_damage_dealt = damage;
 
     e->hp -= damage;
     if (e->hp <= 0) {

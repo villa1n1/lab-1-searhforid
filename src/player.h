@@ -16,6 +16,14 @@
 #define ITEM_TORCH         7
 #define ITEM_BREAD         9
 #define EQUIP_CATALOG_SIZE 6
+#define ACHIEVEMENT_COUNT 10
+
+struct Stats {
+    long steps, resources, wood, stone, heals, monsters;
+    int max_floor, max_damage_dealt, max_damage_taken;
+    long best_floor_seconds, total_game_seconds;
+    int achievements[ACHIEVEMENT_COUNT];
+};
 
 enum SlotType {
     SLOT_HEAD = 0,
@@ -50,12 +58,15 @@ struct Player {
     int x, y;
     int inventory[INV_SIZE];
     struct Equipment equipment[SLOT_COUNT];
+    struct Stats stats;
 };
 
 // Создаём героя в динамической памяти и задаём стартовые характеристики
 struct Player *player_create(void);
 // Освобождаем память героя и обнуляем указатель
 void player_free(struct Player **player);
+void player_print_stats(const struct Player *p);
+void player_check_achievements(struct Player *p);
 // Карточка героя: характеристики, время, снаряжение и инвентарь
 void player_print_card(const struct Player *p, const struct GameTime *t, char names[][MAX_NAME]);
 // Строка состояния (HUD) во время похода

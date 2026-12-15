@@ -8,6 +8,7 @@
 #include "utils.h"
 #include "player.h"
 #include "adventure.h"
+#include "save.h"
 
 #define CODEPAGE_UTF8  65001
 
@@ -24,7 +25,10 @@ enum MenuItem {
     MENU_DIARY,
     MENU_ADVENTURE,
     MENU_PRICES,
-    MENU_EQUIPMENT
+    MENU_EQUIPMENT,
+    MENU_SAVE,
+    MENU_LOAD,
+    MENU_STATS
 };
 
 enum TimeMenuItem {
@@ -38,9 +42,21 @@ enum TimeMenuItem {
 struct Game {
     struct GameTime time;
     struct Player *player;
+    time_t last_tick;
     char item_names[MAX_ITEMS][MAX_NAME];
     struct Equipment catalog[EQUIP_CATALOG_SIZE];
 };
+
+/* Добавляем время только пока существует текущий персонаж. */
+static void game_tick(struct Game *game) {
+    time_t now = time(NULL);
+    if (game->player && game->last_tick != (time_t)-1 && now != (time_t)-1) {
+        double elapsed = difftime(now, game->last_tick);
+        if (elapsed > 0) game->player->stats.total_game_seconds += (long)elapsed;
+        player_check_achievements(game->player);
+    }
+    game->last_tick = now;
+}
 
 
 // Включаем русский язык в консоли (только для Windows)
@@ -56,6 +72,7 @@ static void setup_console(void) {
 static void game_init(struct Game *game) {
     time_init(&game->time);
     game->player = NULL;
+    game->last_tick = time(NULL);
     equipment_fill_catalog(game->catalog);
     load_item_names(game->item_names);
 }
@@ -84,6 +101,7 @@ static void print_menu(const struct Game *game) {
     printf("10) Отправиться в приключение (Башня)\n");
     printf("11) Оценка у скупщика\n");
     printf("12) Управление снаряжением\n");
+    printf("13) Сохранить персонажа\n14) Загрузить персонажа\n15) Статистика\n");
     printf("Выбор: ");
 }
 
@@ -114,6 +132,7 @@ static void create_character(struct Game *game) {
     fresh = player_create();
     if (fresh == NULL) return;
     game->player = fresh;
+    game->last_tick = time(NULL);
 }
 
 
@@ -180,6 +199,8 @@ static void handle_player_action(struct Game *game, int choice) {
         case MENU_ADVENTURE: adventure_run(p, &game->time, names); break;
         case MENU_PRICES: price_report(p, &game->time, names); break;
         case MENU_EQUIPMENT: equipment_menu(p, game->catalog); break;
+        case MENU_SAVE: save_character(DEFAULT_SAVE_FILE, p, &game->time); break;
+        case MENU_STATS: player_print_stats(p); break;
         default: break;
     }
 }
@@ -209,7 +230,13 @@ static void handle_choice(struct Game *game, int choice) {
         case MENU_ADVENTURE:
         case MENU_PRICES:
         case MENU_EQUIPMENT:
+        case MENU_SAVE:
+        case MENU_STATS:
             handle_player_action(game, choice);
+            break;
+        case MENU_LOAD:
+            if (load_character(DEFAULT_SAVE_FILE, &game->player, &game->time))
+                game->last_tick = time(NULL);
             break;
         default:
             printf("Нет такой команды.\n");
@@ -219,7 +246,7 @@ static void handle_choice(struct Game *game, int choice) {
 
 
 // Точка входа: создаём игру, крутим меню до выхода, очищаем память
-int main(void) {
+int main(int argc, char *argv[]) {
     struct Game game;
     int choice = -1;
     int status;
@@ -228,6 +255,9 @@ int main(void) {
     srand((unsigned)time(NULL));
 
     game_init(&game);
+    if (argc > 1) {
+        if (load_character(argv[1], &game.player, &game.time)) game.last_tick = time(NULL);
+    }
 
     while (choice != MENU_EXIT) {
         print_menu(&game);
@@ -237,6 +267,7 @@ int main(void) {
             choice = -1;
             continue;
         }
+        game_tick(&game);
         handle_choice(&game, choice);
     }
 

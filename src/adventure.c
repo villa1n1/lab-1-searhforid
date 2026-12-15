@@ -1,6 +1,7 @@
 // adventure.c - поход героя по башне
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include "adventure.h"
 
 // всё, что нужно во время одной вылазки
@@ -49,7 +50,7 @@ static void render(const struct Adventure *a) {
 static enum MoveResult update(struct Adventure *a, enum Direction dir) {
     struct Entity *target;
     enum MoveResult result;
-    int x, y;
+    int x, y, old_x = a->player->x, old_y = a->player->y;
 
     a->event[0] = '\0';
     map_target(a->player, dir, &x, &y);
@@ -61,11 +62,13 @@ static enum MoveResult update(struct Adventure *a, enum Direction dir) {
         if (entity_interact(target, a->player, &a->stats, a->names, a->event) == INTERACT_MOVE) {
             a->player->x = x;
             a->player->y = y;
+            a->player->stats.steps++;
         }
         return MOVE_OK;
     }
 
     result = map_move(a->map, a->player, dir, a->event);
+    if (a->player->x != old_x || a->player->y != old_y) a->player->stats.steps++;
     // каждый успешный шаг тратит выносливость
     if (result != MOVE_BLOCKED) player_spend_stamina(a->player, STEP_COST);
     if (strlen(a->event) == 0) event_add(a->event, "Вы сделали шаг.");
@@ -126,15 +129,16 @@ static void write_report(const struct Adventure *a, int fainted) {
 
 
 // Главный цикл похода: ввод, обновление, отрисовка
-void adventure_run(struct Player *player, struct GameTime *time, char names[][MAX_NAME]) {
+void adventure_run(struct Player *player, struct GameTime *game_time, char names[][MAX_NAME]) {
     struct Adventure a;
     enum Direction dir;
     int fainted = 0;
+    time_t floor_started, ended;
 
-    if (!can_start(player, time)) return;
+    if (!can_start(player, game_time)) return;
 
     a.player = player;
-    a.time = time;
+    a.time = game_time;
     a.names = names;
     a.stats.resources = 0;
     a.stats.monsters = 0;
@@ -143,6 +147,8 @@ void adventure_run(struct Player *player, struct GameTime *time, char names[][MA
     a.map = map_create(a.floor, player);
     if (a.map == NULL) return;
     player_reset_shield(player);
+    floor_started = time(NULL);
+    if (player->stats.max_floor < 1) player->stats.max_floor = 1;
 
     event_add(a.event, "Вы вошли в Зеркальную башню.");
 
@@ -157,7 +163,20 @@ void adventure_run(struct Player *player, struct GameTime *time, char names[][MA
         }
 
         // обновление
-        if (update(&a, dir) == MOVE_EXIT) next_floor(&a);
+        if (update(&a, dir) == MOVE_EXIT) {
+            ended = time(NULL);
+            if (ended != (time_t)-1 && floor_started != (time_t)-1) {
+                long seconds = (long)difftime(ended, floor_started);
+                if (seconds >= 0 && (player->stats.best_floor_seconds < 0 ||
+                    seconds < player->stats.best_floor_seconds)) player->stats.best_floor_seconds = seconds;
+            }
+            next_floor(&a);
+            if (a.map != NULL) {
+                floor_started = time(NULL);
+                if (a.floor > player->stats.max_floor) player->stats.max_floor = a.floor;
+            }
+        }
+        player_check_achievements(player);
         if (hero_is_exhausted(&a)) {
             fainted = 1;
             break;

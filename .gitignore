@@ -6,11 +6,13 @@
 # Файлы, создаваемые вашей программой (если не хотите их отслеживать)
 output.txt
 diary.txt
+save.txt
 
 # Настройки VS Code
 .vscode/
 
 # Системный мусор (macOS/Windows)
 .DS_Store
-Thumbs.db*.out
+Thumbs.db
+*.out
 .vs/

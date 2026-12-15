@@ -56,7 +56,6 @@ static void game_tick(struct Game *game) {
     if (game->player && game->last_tick != (time_t)-1 && now != (time_t)-1) {
         double elapsed = difftime(now, game->last_tick);
         if (elapsed > 0) game->player->stats.total_game_seconds += (long)elapsed;
-        player_check_achievements(game->player);
     }
     game->last_tick = now;
 }

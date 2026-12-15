@@ -27,8 +27,6 @@ int save_character(const char *path, const struct Player *p, const struct GameTi
             p->stats.heals, p->stats.monsters, p->stats.max_floor,
             p->stats.max_damage_dealt, p->stats.max_damage_taken,
             p->stats.best_floor_seconds, p->stats.total_game_seconds);
-    for (i = 0; i < ACHIEVEMENT_COUNT; i++) fprintf(f, "%d ", p->stats.achievements[i]);
-    fprintf(f, "\n");
     failed = ferror(f);
     if (fclose(f) != 0 || failed) {
         printf("Ошибка записи %s.\n", path);
@@ -74,8 +72,6 @@ static int valid_character(const struct Player *p, const struct GameTime *t) {
     for (i = 0; i < SLOT_COUNT; i++)
         if (p->equipment[i].slot != (enum SlotType)i || p->equipment[i].bonus_hp < 0 ||
             p->equipment[i].bonus_stamina < 0) return 0;
-    for (i = 0; i < ACHIEVEMENT_COUNT; i++)
-        if (p->stats.achievements[i] != 0 && p->stats.achievements[i] != 1) return 0;
     return 1;
 }
 
@@ -109,8 +105,6 @@ int load_character(const char *path, struct Player **player, struct GameTime *ti
                &temp.stats.heals, &temp.stats.monsters, &temp.stats.max_floor,
                &temp.stats.max_damage_dealt, &temp.stats.max_damage_taken,
                &temp.stats.best_floor_seconds, &temp.stats.total_game_seconds) != 11) goto invalid;
-    for (i = 0; i < ACHIEVEMENT_COUNT; i++)
-        if (fscanf(f, "%d", &temp.stats.achievements[i]) != 1) goto invalid;
     if (!valid_character(&temp, &t)) goto invalid;
     fclose(f);
     loaded = malloc(sizeof(*loaded));

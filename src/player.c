@@ -125,16 +125,7 @@ void player_free(struct Player **player) {
     *player = NULL;
 }
 
-static const char *achievement_name(int index) {
-    static const char *names[ACHIEVEMENT_COUNT] = {
-        "Первая кровь", "Лесоповал", "Каменолом", "Целитель", "Охотник",
-        "Покоритель башни", "Богач", "Путник", "Быстрый этаж", "Ветеран"
-    };
-    return names[index];
-}
-
 void player_print_stats(const struct Player *p) {
-    int i;
     printf("\n===== Статистика: %s =====\n", p->name);
     printf("Шагов: %ld | Ресурсов: %ld (дерево %ld, камень %ld)\n",
            p->stats.steps, p->stats.resources, p->stats.wood, p->stats.stone);
@@ -143,27 +134,7 @@ void player_print_stats(const struct Player *p) {
            p->stats.max_floor, p->stats.max_damage_dealt, p->stats.max_damage_taken);
     if (p->stats.best_floor_seconds < 0) printf("Рекорд этажа: пока нет\n");
     else printf("Рекорд этажа: %ld сек.\n", p->stats.best_floor_seconds);
-    printf("Время в игре: %ld сек.\nДостижения:\n", p->stats.total_game_seconds);
-    for (i = 0; i < ACHIEVEMENT_COUNT; i++)
-        printf("  [%c] %s\n", p->stats.achievements[i] ? 'X' : ' ', achievement_name(i));
-}
-
-void player_check_achievements(struct Player *p) {
-    int i;
-    int conditions[ACHIEVEMENT_COUNT] = {
-        p->stats.monsters >= 1, p->stats.wood >= 20, p->stats.stone >= 10,
-        p->stats.heals >= 1, p->stats.monsters >= 10, p->stats.max_floor >= 5,
-        p->gold >= 500, p->stats.steps >= 100,
-        p->stats.best_floor_seconds >= 0 && p->stats.best_floor_seconds <= 60,
-        p->stats.total_game_seconds >= 3600
-    };
-    for (i = 0; i < ACHIEVEMENT_COUNT; i++) {
-        if (conditions[i] && !p->stats.achievements[i]) {
-            p->stats.achievements[i] = 1;
-            p->gold += 10;
-            printf("Достижение «%s» получено! Награда: 10 золота.\n", achievement_name(i));
-        }
-    }
+    printf("Время в игре: %ld сек.\n", p->stats.total_game_seconds);
 }
 
 

@@ -191,7 +191,6 @@ void adventure_run(struct Player *player, struct GameTime *game_time, char names
                 if (a.floor > player->stats.max_floor) player->stats.max_floor = a.floor;
             }
         }
-        player_check_achievements(player);
         if (hero_is_exhausted(&a)) {
             fainted = 1;
             break;

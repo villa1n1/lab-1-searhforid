@@ -13,6 +13,6 @@
 #define FAINT_GOLD_DIVIDER 2
 
 // Главный цикл похода: ввод, обновление, отрисовка
-void adventure_run(struct Player *player, struct GameTime *time, char names[][MAX_NAME]);
+void adventure_run(struct Player *player, struct GameTime *time, char names[][MAX_NAME], int daily);
 
 #endif

@@ -3,6 +3,8 @@
 #include <string.h>
 #include <time.h>
 #include "adventure.h"
+#include "daily.h"
+#include <stdlib.h>
 
 // всё, что нужно во время одной вылазки
 struct Adventure {
@@ -14,6 +16,7 @@ struct Adventure {
     char event[EVENT_SIZE];
     // номер этажа, на котором сейчас (или закончилась) вылазка
     int floor;
+    struct DailyRun daily;
 };
 
 
@@ -92,6 +95,7 @@ static void next_floor(struct Adventure *a) {
     map_free(&a->map);
     if (hero_is_exhausted(a)) return;
 
+    daily_seed_floor(&a->daily, next_number);
     a->map = map_create(next_number, a->player);
     // щит можно использовать один раз на каждом этаже
     player_reset_shield(a->player);
@@ -129,13 +133,17 @@ static void write_report(const struct Adventure *a, int fainted) {
 
 
 // Главный цикл похода: ввод, обновление, отрисовка
-void adventure_run(struct Player *player, struct GameTime *game_time, char names[][MAX_NAME]) {
+void adventure_run(struct Player *player, struct GameTime *game_time, char names[][MAX_NAME], int daily) {
     struct Adventure a;
     enum Direction dir;
     int fainted = 0;
     time_t floor_started, ended;
+    time_t run_started;
 
     if (!can_start(player, game_time)) return;
+    a.daily.enabled = 0;
+    a.daily.date = 0;
+    if (daily && !daily_start(&a.daily)) return;
 
     a.player = player;
     a.time = game_time;
@@ -144,6 +152,8 @@ void adventure_run(struct Player *player, struct GameTime *game_time, char names
     a.stats.monsters = 0;
     a.event[0] = '\0';
     a.floor = 1;
+    daily_seed_floor(&a.daily, a.floor);
+    run_started = time(NULL);
     a.map = map_create(a.floor, player);
     if (a.map == NULL) return;
     player_reset_shield(player);
@@ -165,6 +175,11 @@ void adventure_run(struct Player *player, struct GameTime *game_time, char names
         // обновление
         if (update(&a, dir) == MOVE_EXIT) {
             ended = time(NULL);
+            if (a.daily.enabled && a.floor == DAILY_FLOORS) {
+                if (ended != (time_t)-1 && run_started != (time_t)-1)
+                    daily_finish(&a.daily, player->name, (long)difftime(ended, run_started));
+                break;
+            }
             if (ended != (time_t)-1 && floor_started != (time_t)-1) {
                 long seconds = (long)difftime(ended, floor_started);
                 if (seconds >= 0 && (player->stats.best_floor_seconds < 0 ||
@@ -188,4 +203,5 @@ void adventure_run(struct Player *player, struct GameTime *game_time, char names
     // при обмороке забираем плату, а память этажа освобождаем в любом случае
     if (fainted) faint(&a);
     map_free(&a.map);
+    if (a.daily.enabled) srand((unsigned)time(NULL));
 }

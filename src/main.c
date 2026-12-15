@@ -1,6 +1,7 @@
 // main.c - точка входа и главное меню
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 #ifdef _WIN32
 #include <windows.h>
@@ -29,7 +30,8 @@ enum MenuItem {
     MENU_SAVE,
     MENU_LOAD,
     MENU_STATS,
-    MENU_USE
+    MENU_USE,
+    MENU_DAILY
 };
 
 enum TimeMenuItem {
@@ -102,6 +104,7 @@ static void print_menu(const struct Game *game) {
     printf("10) Отправиться в приключение (Башня)\n");
     printf("11) Оценка у скупщика\n");
     printf("12) Управление снаряжением\n");
+    printf("17) Испытание дня\n");
     printf("13) Сохранить персонажа\n14) Загрузить персонажа\n15) Статистика\n");
     printf("16) Использовать предмет\n");
     printf("Выбор: ");
@@ -198,7 +201,29 @@ static void handle_player_action(struct Game *game, int choice) {
         case MENU_QUICK: inventory_quick(p, names); break;
         case MENU_FIND: inventory_find(p, names); break;
         case MENU_DIARY: diary_write(p, &game->time, names); break;
-        case MENU_ADVENTURE: adventure_run(p, &game->time, names); break;
+        case MENU_ADVENTURE: adventure_run(p, &game->time, names, 0); break;
+        case MENU_DAILY: {
+            struct Player challenger = *p;
+            struct GameTime challenge_time;
+            int i;
+            /* У каждого участника одинаковые стартовые характеристики. */
+            challenger.hp = challenger.max_hp = challenger.base_max_hp = START_MAX_HP;
+            challenger.stamina = challenger.max_stamina = challenger.base_max_stamina = 500;
+            challenger.attack = START_ATTACK;
+            challenger.defense = START_DEFENSE;
+            challenger.gold = 0;
+            memset(&challenger.stats, 0, sizeof(challenger.stats));
+            challenger.stats.best_floor_seconds = -1;
+            for (i = 0; i < INV_SIZE; i++) challenger.inventory[i] = EMPTY_ITEM;
+            for (i = 0; i < SLOT_COUNT; i++) {
+                challenger.equipment[i].name[0] = '\0';
+                challenger.equipment[i].bonus_hp = 0;
+                challenger.equipment[i].bonus_stamina = 0;
+            }
+            time_init(&challenge_time);
+            adventure_run(&challenger, &challenge_time, names, 1);
+            break;
+        }
         case MENU_PRICES: price_report(p, &game->time, names); break;
         case MENU_EQUIPMENT: equipment_menu(p, game->catalog); break;
         case MENU_SAVE: save_character(DEFAULT_SAVE_FILE, p, &game->time); break;
@@ -236,6 +261,7 @@ static void handle_choice(struct Game *game, int choice) {
         case MENU_SAVE:
         case MENU_STATS:
         case MENU_USE:
+        case MENU_DAILY:
             handle_player_action(game, choice);
             break;
         case MENU_LOAD:
